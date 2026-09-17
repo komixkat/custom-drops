@@ -29,6 +29,26 @@ public final class Compat {
 
     private Compat() {}
 
+    /** Primary (left) mouse button id for this API era (GLFW numbering). */
+    private static final int LEFT_BUTTON = 0;
+
+    /** Secondary (right) mouse button id for this API era (GLFW numbering). */
+    private static final int RIGHT_BUTTON = 1;
+
+    /**
+     * True when {@code rawButton} is the primary (left) mouse button.
+     */
+    public static boolean isLeftClick(int rawButton) {
+        return rawButton == LEFT_BUTTON;
+    }
+
+    /**
+     * True when {@code rawButton} is the secondary (right) mouse button.
+     */
+    public static boolean isRightClick(int rawButton) {
+        return rawButton == RIGHT_BUTTON;
+    }
+
     /**
      * Copies text onto the system clipboard.
      */

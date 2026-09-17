@@ -2,6 +2,7 @@ package com.komixkat.customdrops.client.gui.widget;
 
 import com.komixkat.customdrops.client.gui.Ui;
 import com.komixkat.customdrops.client.gui.UiSfx;
+import com.komixkat.customdrops.compat.Compat;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 import java.util.ArrayList;
@@ -412,7 +413,7 @@ public final class NavigationWidget {
 
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (mouseX < x || mouseX > x + width || mouseY < y || mouseY > y + height) return false;
-        if (button != 0) return false;
+        if (!Compat.isLeftClick(button)) return false;
         ensureLayout();
 
         if (tryThumbClick(mouseX, mouseY)) return true;

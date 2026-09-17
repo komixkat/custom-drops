@@ -28,6 +28,26 @@ public final class Compat {
 
     private Compat() {}
 
+    /** Primary (left) mouse button id for this API era (renumbered: 1 = left). */
+    private static final int LEFT_BUTTON = 1;
+
+    /** Secondary (right) mouse button id for this API era (renumbered: 2 = right). */
+    private static final int RIGHT_BUTTON = 2;
+
+    /**
+     * True when {@code rawButton} is the primary (left) mouse button.
+     */
+    public static boolean isLeftClick(int rawButton) {
+        return rawButton == LEFT_BUTTON;
+    }
+
+    /**
+     * True when {@code rawButton} is the secondary (right) mouse button.
+     */
+    public static boolean isRightClick(int rawButton) {
+        return rawButton == RIGHT_BUTTON;
+    }
+
     /**
      * Copies text onto the system clipboard.
      */

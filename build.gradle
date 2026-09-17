@@ -70,6 +70,7 @@ def extractVanillaLootTables = tasks.register('extractVanillaLootTables') {
     group = 'customdrops'
     description = 'Extracts the real list of vanilla loot table identifiers plus item/block/entity ids from the downloaded Minecraft jars, for preset authoring and in-game id validation warnings. Never fails the build; skips with a warning if it cannot find the jars.'
     outputs.dir(generatedResourcesDir)
+    inputs.property('minecraftVersion', targetMinecraftVersion)
     doLast {
         def searchRoots = [
             file("${projectDir}/.gradle/loom-cache/minecraftMaven/net/minecraft"),

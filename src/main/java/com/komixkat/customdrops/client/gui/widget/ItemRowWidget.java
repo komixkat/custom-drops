@@ -2,6 +2,7 @@ package com.komixkat.customdrops.client.gui.widget;
 
 import com.komixkat.customdrops.config.schema.LootConditionEntry;
 import com.komixkat.customdrops.config.schema.LootItemEntry;
+import com.komixkat.customdrops.compat.Compat;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 public final class ItemRowWidget {
@@ -83,7 +84,7 @@ public final class ItemRowWidget {
 
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (mouseX >= x && mouseX < x + width && mouseY >= y && mouseY < y + ROW_HEIGHT) {
-            if (button == 0) {
+            if (Compat.isLeftClick(button)) {
                 expanded = !expanded;
                 return true;
             }

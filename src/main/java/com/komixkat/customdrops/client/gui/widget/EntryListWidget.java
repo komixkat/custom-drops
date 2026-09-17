@@ -1,5 +1,6 @@
 package com.komixkat.customdrops.client.gui.widget;
 
+import com.komixkat.customdrops.compat.Compat;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 import java.util.ArrayList;
@@ -101,16 +102,16 @@ public final class EntryListWidget {
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (mouseX < x || mouseX > x + width || mouseY < y || mouseY > y + height) return false;
 
-        if (button == 0 && tryThumbClick(mouseX, mouseY, true)) return true;
+        if (Compat.isLeftClick(button) && tryThumbClick(mouseX, mouseY, true)) return true;
 
         int visualRow = (int) ((mouseY - y) / ROW_HEIGHT);
         int rowIdx = scrollOffset + visualRow;
         if (rowIdx >= 0 && rowIdx < rows.size()) {
             selectedRow = rowIdx;
-            if (button == 0) {
+            if (Compat.isLeftClick(button)) {
                 com.komixkat.customdrops.client.gui.UiSfx.click();
                 rows.get(rowIdx).onClick();
-            } else if (button == 1) {
+            } else if (Compat.isRightClick(button)) {
                 com.komixkat.customdrops.client.gui.UiSfx.click();
                 rows.get(rowIdx).onRightClick();
             }

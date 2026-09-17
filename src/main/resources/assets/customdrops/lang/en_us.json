@@ -51,8 +51,8 @@
   "customdrops.config.condition.killedByPlayer": "Only when killed by a player",
   "customdrops.config.condition.silkTouch": "Require Silk Touch",
   "customdrops.config.condition.noSilkTouch": "Require NOT Silk Touch",
-  "customdrops.config.condition.onFire": "Only when target is on fire",
-  "customdrops.config.condition.entityOnFire": "Only when entity is on fire",
+  "customdrops.config.condition.onFire": "Only when the looted target is on fire",
+  "customdrops.config.condition.entityOnFire": "Only when the killer is on fire",
   "customdrops.config.condition.lootingLevel": "Require Looting level at least",
   "customdrops.config.condition.useRandomChance": "Add an extra random-chance condition",
 

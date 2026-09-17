@@ -6,6 +6,7 @@ import com.komixkat.customdrops.client.gui.widget.ScrollablePane;
 import com.komixkat.customdrops.config.CustomDropsConfig;
 import com.komixkat.customdrops.config.schema.EquipmentOverrideEntry;
 import com.komixkat.customdrops.config.schema.EquipmentOverrideEntry.EquipmentSlotGroup;
+import com.komixkat.customdrops.compat.Compat;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 
@@ -308,7 +309,8 @@ public final class EquipmentScreen extends SplitPaneScreen {
 
         @Override
         public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean focused) {
-            if (active && event.button() < 2 && isMouseOver(event.x(), event.y())) {
+            int b = event.button();
+            if (active && (Compat.isLeftClick(b) || Compat.isRightClick(b)) && isMouseOver(event.x(), event.y())) {
                 onPress.run();
                 return true;
             }

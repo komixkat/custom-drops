@@ -8,8 +8,11 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.util.context.ContextKey;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemInstance;
 import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.level.storage.loot.LootContext;
@@ -35,7 +38,10 @@ public final class LootConditionRegistry {
             case NO_SILK_TOUCH -> Optional.of(SilkTouchCondition.builder(true));
             case FORTUNE_LEVEL_AT_LEAST -> Optional.of(FortuneCondition.builder(
                 Integer.parseInt(entry.params().getOrDefault("level", "1"))));
-            case ON_FIRE, ENTITY_ON_FIRE, LOOTING_LEVEL_AT_LEAST -> Optional.empty();
+            case ON_FIRE -> Optional.of(OnFireCondition.builder());
+            case ENTITY_ON_FIRE -> Optional.of(EntityOnFireCondition.builder());
+            case LOOTING_LEVEL_AT_LEAST -> Optional.of(LootingLevelAtLeastCondition.builder(
+                Integer.parseInt(entry.params().getOrDefault("level", "1"))));
             default -> Optional.empty();
         };
     }
@@ -108,6 +114,99 @@ public final class LootConditionRegistry {
                 .lookupOrThrow(Registries.ENCHANTMENT)
                 .get(Enchantments.FORTUNE);
             return fortune.map(holder -> enchantments.getLevel(holder) >= level).orElse(false);
+        }
+    }
+
+    /**
+     * Passes when the looted target (the {@code this_entity} of the loot context)
+     * is on fire. For mob drops the target is the mob itself; for block drops the
+     * target is the entity that broke the block.
+     */
+    private record OnFireCondition() implements LootItemCondition {
+
+        static LootItemCondition.Builder builder() {
+            OnFireCondition condition = new OnFireCondition();
+            return () -> condition;
+        }
+
+        @Override
+        public MapCodec<? extends LootItemCondition> codec() {
+            return MatchTool.MAP_CODEC;
+        }
+
+        @Override
+        public Set<ContextKey<?>> getReferencedContextParams() {
+            return Set.of(LootContextParams.THIS_ENTITY);
+        }
+
+        @Override
+        public boolean test(LootContext context) {
+            Entity entity = Compat.getOptionalParam(context, LootContextParams.THIS_ENTITY);
+            return entity != null && entity.isOnFire();
+        }
+    }
+
+    /**
+     * Passes when the attacking entity (the {@code attacking_entity} of the loot
+     * context, i.e. the killer for mob drops) is on fire.
+     */
+    private record EntityOnFireCondition() implements LootItemCondition {
+
+        static LootItemCondition.Builder builder() {
+            EntityOnFireCondition condition = new EntityOnFireCondition();
+            return () -> condition;
+        }
+
+        @Override
+        public MapCodec<? extends LootItemCondition> codec() {
+            return MatchTool.MAP_CODEC;
+        }
+
+        @Override
+        public Set<ContextKey<?>> getReferencedContextParams() {
+            return Set.of(LootContextParams.ATTACKING_ENTITY);
+        }
+
+        @Override
+        public boolean test(LootContext context) {
+            Entity entity = Compat.getOptionalParam(context, LootContextParams.ATTACKING_ENTITY);
+            return entity != null && entity.isOnFire();
+        }
+    }
+
+    /**
+     * Passes when the entity that killed the looted target (the
+     * {@code attacking_entity} of the loot context) carries a Looting enchantment
+     * of at least the configured level. This mirrors vanilla's own looting logic
+     * in {@code EnchantedCountIncreaseFunction}, which reads the killer's
+     * enchantments directly: mob drop contexts do not carry a {@code tool} param.
+     */
+    private record LootingLevelAtLeastCondition(int level) implements LootItemCondition {
+
+        static LootItemCondition.Builder builder(int level) {
+            LootingLevelAtLeastCondition condition = new LootingLevelAtLeastCondition(level);
+            return () -> condition;
+        }
+
+        @Override
+        public MapCodec<? extends LootItemCondition> codec() {
+            return MatchTool.MAP_CODEC;
+        }
+
+        @Override
+        public Set<ContextKey<?>> getReferencedContextParams() {
+            return Set.of(LootContextParams.ATTACKING_ENTITY);
+        }
+
+        @Override
+        public boolean test(LootContext context) {
+            Entity killer = Compat.getOptionalParam(context, LootContextParams.ATTACKING_ENTITY);
+            if (!(killer instanceof LivingEntity living)) return false;
+            Optional<Holder.Reference<Enchantment>> looting = context.getLevel()
+                .registryAccess()
+                .lookupOrThrow(Registries.ENCHANTMENT)
+                .get(Enchantments.LOOTING);
+            return looting.map(holder -> EnchantmentHelper.getEnchantmentLevel(holder, living) >= level).orElse(false);
         }
     }
 }

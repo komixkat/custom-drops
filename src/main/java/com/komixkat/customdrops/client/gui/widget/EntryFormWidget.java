@@ -784,7 +784,7 @@ int totalWeight = 0;
 
     private static String[][] condLabels() {
         return new String[][] {
-            { "Killed by player", "On fire", "Require Silk Touch", "Require NOT Silk Touch", "Entity on fire" },
+            { "Killed by player", "Target is on fire", "Require Silk Touch", "Require NOT Silk Touch", "Killer is on fire" },
             { "Random chance", "Looting level", "Fortune level" }
         };
     }

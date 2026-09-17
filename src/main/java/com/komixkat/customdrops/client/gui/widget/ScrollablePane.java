@@ -2,6 +2,7 @@ package com.komixkat.customdrops.client.gui.widget;
 
 import com.komixkat.customdrops.client.gui.Ui;
 import com.komixkat.customdrops.client.gui.screen.SplitPaneScreen;
+import com.komixkat.customdrops.compat.Compat;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Checkbox;
@@ -220,7 +221,7 @@ public final class ScrollablePane {
     }
 
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (isOpenRegion(mouseX, mouseY) && button == 0) {
+        if (isOpenRegion(mouseX, mouseY) && Compat.isLeftClick(button)) {
             int[] thumb = thumbRect();
             if (thumb != null && mouseX >= px + pw - 5 && mouseX <= px + pw
                 && mouseY >= thumb[0] && mouseY <= thumb[0] + thumb[1]) {
