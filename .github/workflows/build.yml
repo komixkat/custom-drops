@@ -131,7 +131,6 @@ jobs:
     needs: discover-versions
     if: needs.discover-versions.outputs.targets != '[]'
     runs-on: ubuntu-latest
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
 
@@ -157,36 +156,73 @@ jobs:
 
       - name: Extract signatures of tracked classes
         run: |
+          set -euo pipefail
           mkdir -p api-current
-          JAR=$(find . -path "*/loom-cache/minecraftMaven/*" -iname "*-sources.jar" | head -1)
+          JAR=""
+          for root in \
+            ".gradle/loom-cache/minecraftMaven/net/minecraft" \
+            "$HOME/.gradle/loom-cache/minecraftMaven/net/minecraft" \
+            "$HOME/.gradle/caches/fabric-loom/minecraftMaven/net/minecraft" \
+            "$HOME/.gradle/caches/fabric-loom/${{ steps.newest.outputs.version }}" \
+            "$HOME/.gradle/caches/fabric-loom" ; do
+            [ -d "$root" ] || continue
+            JAR=$(find "$root" -iname "*-sources.jar" -printf '%T@ %p\n' 2>/dev/null | sort -rn | head -1 | cut -d' ' -f2-)
+            [ -n "$JAR" ] && break
+          done
           if [ -z "$JAR" ]; then
-            echo "Could not locate decompiled sources jar, skipping drift check" >> "$GITHUB_STEP_SUMMARY"
-            exit 0
+            {
+              echo "### ❌ Decompiled Minecraft sources jar not found"
+              echo "genSourcesWithVineflower produced no \`*-sources.jar\` under any known loom-cache root:"
+              echo '- `.gradle/loom-cache/minecraftMaven/net/minecraft`'
+              echo '- `~/.gradle/loom-cache/minecraftMaven/net/minecraft`'
+              echo '- `~/.gradle/caches/fabric-loom/**`'
+              echo "The API drift check cannot run and must not silently skip; fix the decompile step or the search roots."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
           fi
+          echo "Using decompiled sources jar: \`$JAR\`" >> "$GITHUB_STEP_SUMMARY"
           while read -r f; do
             [ -z "$f" ] && continue
-            mkdir -p "api-current/$(dirname "$f")"
-            unzip -p "$JAR" "$f" 2>/dev/null | grep -E "^\s*(public|protected|default)\s" > "api-current/$f.sig" || true
+            unzip -p "$JAR" "$f" 2>/dev/null | grep -E "^\s*(public|protected|default)\s" > "api-current/$(basename "$f").sig" || true
           done < api-baseline/tracked-files.txt
 
       - name: Diff against stored baseline
         run: |
+          set -euo pipefail
           mkdir -p api-drift-report
+          DRIFT=0
           while read -r f; do
             [ -z "$f" ] && continue
-            if [ -f "api-baseline/$f.sig" ] && [ -f "api-current/$f.sig" ]; then
-              if ! diff -u "api-baseline/$f.sig" "api-current/$f.sig" > "api-drift-report/$(basename "$f").diff" 2>&1; then
+            BASE="api-baseline/$(basename "$f").sig"
+            CUR="api-current/$(basename "$f").sig"
+            if [ -f "$BASE" ] && [ -s "$CUR" ]; then
+              if ! diff -u "$BASE" "$CUR" > "api-drift-report/$(basename "$f").diff" 2>&1; then
+                DRIFT=1
                 {
-                  echo "### API drift detected: $f"
+                  echo "### 🤖 API drift detected: \`$f\`"
+                  echo "Minecraft changed this public API since the committed baseline; the mod source or the baseline needs updating before this goes green."
                   echo '```diff'
                   cat "api-drift-report/$(basename "$f").diff"
                   echo '```'
                 } >> "$GITHUB_STEP_SUMMARY"
               fi
-            elif [ ! -f "api-baseline/$f.sig" ]; then
-              echo "No baseline yet for $f (add one to api-baseline/ once verified)" >> "$GITHUB_STEP_SUMMARY"
+            elif [ ! -f "$BASE" ]; then
+              DRIFT=1
+              echo "### No committed baseline yet for \`$f\` — add one to \`api-baseline/\` once verified against this MC version." >> "$GITHUB_STEP_SUMMARY"
+            else
+              DRIFT=1
+              echo "### Could not extract a current signature for \`$f\` from the decompiled sources (missing class or empty extraction)." >> "$GITHUB_STEP_SUMMARY"
             fi
           done < api-baseline/tracked-files.txt
+          if [ "$DRIFT" -ne 0 ]; then
+            {
+              echo "---"
+              echo "### API drift check failed with ${DRIFT} drifted/unverifiable tracked class(es)."
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "### ✅ No API drift: all tracked classes matched their committed baselines." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit "$DRIFT"
 
       - uses: actions/upload-artifact@v4
         if: always()

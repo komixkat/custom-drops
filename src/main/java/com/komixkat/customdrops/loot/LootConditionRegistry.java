@@ -1,6 +1,7 @@
 package com.komixkat.customdrops.loot;
 
 import com.mojang.serialization.MapCodec;
+import com.komixkat.customdrops.compat.Compat;
 import com.komixkat.customdrops.config.schema.LootConditionEntry;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
@@ -58,7 +59,7 @@ public final class LootConditionRegistry {
 
         @Override
         public boolean test(LootContext context) {
-            ItemInstance tool = context.getOptionalParameter(LootContextParams.TOOL);
+            ItemInstance tool = Compat.getOptionalParam(context, LootContextParams.TOOL);
             return inverted != (tool != null && hasSilkTouch(context, tool));
         }
 
@@ -99,7 +100,7 @@ public final class LootConditionRegistry {
 
         @Override
         public boolean test(LootContext context) {
-            ItemInstance tool = context.getOptionalParameter(LootContextParams.TOOL);
+            ItemInstance tool = Compat.getOptionalParam(context, LootContextParams.TOOL);
             if (tool == null) return false;
             ItemEnchantments enchantments = tool.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY);
             Optional<Holder.Reference<Enchantment>> fortune = context.getLevel()

@@ -8,7 +8,7 @@ import com.komixkat.customdrops.client.gui.widget.ScrollablePane;
 import com.komixkat.customdrops.config.ConfigProfiles;
 import com.komixkat.customdrops.config.CustomDropsConfig;
 import com.komixkat.customdrops.config.ImportLibrary;
-import com.mojang.blaze3d.platform.ClipboardManager;
+import com.komixkat.customdrops.compat.Compat;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
@@ -108,8 +108,7 @@ public final class ExportImportScreen extends SplitPaneScreen {
             exportField.setValue(encoded);
         }
         try {
-            new ClipboardManager()
-                .setClipboard(net.minecraft.client.Minecraft.getInstance().getWindow(), encoded);
+            Compat.copyToClipboard(encoded);
         } catch (Throwable t) {
             // clipboard unavailable, code is still shown in the field
         }
@@ -122,8 +121,7 @@ public final class ExportImportScreen extends SplitPaneScreen {
 
         String clipboard = "";
         try {
-            clipboard = new ClipboardManager()
-                .getClipboard(net.minecraft.client.Minecraft.getInstance().getWindow(), null);
+            clipboard = Compat.readClipboard();
         } catch (Throwable ignored) {}
         String input = (clipboard != null && !clipboard.isBlank()) ? clipboard.trim() : importField.getValue();
 

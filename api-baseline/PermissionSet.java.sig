@@ -1,2 +1,2 @@
-public interface PermissionSet
-default PermissionSet union(PermissionSet other)
+public interface PermissionSet {
+	default PermissionSet union(final PermissionSet other) {

@@ -3,9 +3,8 @@ package com.komixkat.customdrops.client.gui.screen;
 import com.komixkat.customdrops.client.gui.Ui;
 import com.komixkat.customdrops.client.gui.UiSfx;
 import com.komixkat.customdrops.client.gui.widget.EntryListWidget;
+import com.komixkat.customdrops.compat.Compat;
 import com.komixkat.customdrops.registry.VanillaLootTableRegistry;
-import com.mojang.blaze3d.platform.ClipboardManager;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
@@ -167,7 +166,7 @@ public final class BrowseScreen extends SplitPaneScreen {
 
     private void copyId(String id) {
         try {
-            new ClipboardManager().setClipboard(Minecraft.getInstance().getWindow(), id);
+            Compat.copyToClipboard(id);
             UiSfx.click();
             statusMessage = "Copied: " + id;
             statusUntil = System.currentTimeMillis() + 3000;

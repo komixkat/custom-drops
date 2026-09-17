@@ -1,6 +1,7 @@
 package com.komixkat.customdrops.loot;
 
 import com.komixkat.customdrops.CustomDropsMod;
+import com.komixkat.customdrops.compat.Compat;
 import com.komixkat.customdrops.config.CustomDropsConfig;
 import com.komixkat.customdrops.config.schema.BlockDropEntry;
 import com.komixkat.customdrops.config.schema.ChestLootEntry;
@@ -28,13 +29,8 @@ import net.minecraft.world.level.storage.loot.LootPool;
 import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.level.storage.loot.entries.LootItem;
 import net.minecraft.world.level.storage.loot.functions.ApplyBonusCount;
-import net.minecraft.world.level.storage.loot.functions.LootItemConditionalFunction;
-import net.minecraft.world.level.storage.loot.functions.SetEnchantmentsFunction;
-import net.minecraft.world.level.storage.loot.functions.SetItemCountFunction;
 import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
 import net.minecraft.world.level.storage.loot.predicates.LootItemRandomChanceCondition;
-import net.minecraft.world.level.storage.loot.providers.number.ConstantValue;
-import net.minecraft.world.level.storage.loot.providers.number.UniformGenerator;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -200,12 +196,7 @@ public final class LootTableInjector {
             LootItem.Builder entryBuilder = LootItem.lootTableItem(item).setWeight(itemEntry.weight());
 
             boolean fortune = itemEntry.fortuneBonus() > 0;
-            if (itemEntry.minCount() != itemEntry.maxCount()) {
-                entryBuilder.apply(SetItemCountFunction.setCount(
-                    UniformGenerator.between(itemEntry.minCount(), itemEntry.maxCount())));
-            } else if (itemEntry.minCount() != 1 || fortune) {
-                entryBuilder.apply(SetItemCountFunction.setCount(ConstantValue.exactly(itemEntry.minCount())));
-            }
+            Compat.applyCountToEntry(entryBuilder, itemEntry.minCount(), itemEntry.maxCount(), fortune);
 
             if (fortune) {
                 fortuneHolder(registries).ifPresent(holder ->
@@ -260,8 +251,7 @@ public final class LootTableInjector {
                 CustomDropsMod.LOGGER.warn("Skipping unknown enchantment id in config: {}", entry.enchantmentId());
                 continue;
             }
-            entryBuilder.apply(new SetEnchantmentsFunction.Builder()
-                .withEnchantment(holder.get(), ConstantValue.exactly(entry.level())));
+            Compat.applyEnchantmentToEntry(entryBuilder, holder.get(), entry.level());
         }
     }
 

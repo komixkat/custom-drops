@@ -6,3 +6,7 @@ net/minecraft/world/entity/Mob.java
 net/minecraft/world/level/storage/loot/LootTable.java
 net/minecraft/world/level/storage/loot/LootPool.java
 net/minecraft/world/item/enchantment/Enchantment.java
+net/minecraft/world/level/storage/loot/LootContext.java
+net/minecraft/world/level/storage/loot/functions/SetItemCountFunction.java
+net/minecraft/world/level/storage/loot/functions/SetEnchantmentsFunction.java
+com/mojang/blaze3d/platform/ClipboardManager.java

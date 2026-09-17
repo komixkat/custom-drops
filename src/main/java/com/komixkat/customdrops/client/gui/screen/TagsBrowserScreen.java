@@ -3,7 +3,7 @@ package com.komixkat.customdrops.client.gui.screen;
 import com.komixkat.customdrops.client.gui.Ui;
 import com.komixkat.customdrops.client.gui.UiSfx;
 import com.komixkat.customdrops.client.gui.widget.EntryListWidget;
-import com.mojang.blaze3d.platform.ClipboardManager;
+import com.komixkat.customdrops.compat.Compat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
@@ -332,7 +332,7 @@ public final class TagsBrowserScreen extends SplitPaneScreen {
 
     private void copyText(String text, String hint) {
         try {
-            new ClipboardManager().setClipboard(Minecraft.getInstance().getWindow(), text);
+            Compat.copyToClipboard(text);
             UiSfx.click();
             statusMessage = "Copied: " + text + "  \u00B7  " + hint;
             statusUntil = System.currentTimeMillis() + 3000;

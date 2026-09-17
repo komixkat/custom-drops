@@ -1,2 +1,2 @@
-public interface ItemInstance extends TypedInstance<Item>, DataComponentGetter
-default int getMaxStackSize()
+public interface ItemInstance extends TypedInstance<Item>, DataComponentGetter {
+	default int getMaxStackSize() {
