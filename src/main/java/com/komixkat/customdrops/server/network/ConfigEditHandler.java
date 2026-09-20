@@ -7,10 +7,9 @@ import com.komixkat.customdrops.config.ConfigLoader;
 import com.komixkat.customdrops.config.CustomDropsConfig;
 import com.komixkat.customdrops.network.SyncPayload;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
-import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-
-import java.nio.file.Path;
 
 public final class ConfigEditHandler {
 
@@ -33,11 +32,29 @@ public final class ConfigEditHandler {
                         CustomDropsConfig incoming = GSON.fromJson(payload.configJson(), CustomDropsConfig.class);
                         if (incoming == null) return;
 
-                        Path configDir = FabricLoader.getInstance().getConfigDir().resolve(CustomDropsMod.MOD_ID);
-                        ConfigLoader.save(configDir, incoming);
+                        // The per-world config dir has top precedence when the server
+                        // loads its config (profile first, world dir overrides on top),
+                        // so saving the edit here guarantees it is what gets applied.
+                        ConfigLoader.save(CustomDropsMod.worldConfigDir(context.server()), incoming);
                         CustomDropsMod.reloadConfig(context.server());
-                        SyncPayload.broadcast(context.server(), incoming);
-                        CustomDropsMod.LOGGER.info("Config edited by OP {}", player.getName().getString());
+
+                        // The config data is updated, but the loot tables loaded in the
+                        // running world are only rebuilt by a resource reload - the same
+                        // step the reset command performs. Without it the new rules stay
+                        // inert until the next natural reload.
+                        MinecraftServer server = context.server();
+                        server.reloadResources(server.getPackRepository().getSelectedIds())
+                            .thenRun(() -> {
+                                SyncPayload.broadcast(server, CustomDropsMod.config());
+                                player.sendSystemMessage(Component.literal(
+                                    "Custom Drops: rules saved and applied to the server."));
+                                CustomDropsMod.LOGGER.info("Config edited by OP {}: saved to world config and applied.",
+                                    player.getName().getString());
+                            })
+                            .exceptionally(throwable -> {
+                                CustomDropsMod.LOGGER.error("Failed to reload resources after config edit", throwable);
+                                return null;
+                            });
                     } catch (Exception e) {
                         CustomDropsMod.LOGGER.error("Failed to apply config edit from OP {}", player.getName().getString(), e);
                     }

@@ -1,5 +1,6 @@
 package com.komixkat.customdrops.client.gui.screen;
 
+import com.komixkat.customdrops.ClientCustomDropsMod;
 import com.komixkat.customdrops.CustomDropsMod;
 import com.komixkat.customdrops.client.gui.Ui;
 import com.komixkat.customdrops.client.gui.widget.NavigationWidget;
@@ -275,7 +276,7 @@ public final class ConfigsScreen extends SplitPaneScreen {
                 } else {
                     statusMessage = "No world config to clear.";
                 }
-                CustomDropsMod.reloadForRunningWorld();
+                ClientCustomDropsMod.reloadForRunningWorld();
                 buildHub();
             }));
     }
@@ -306,7 +307,7 @@ public final class ConfigsScreen extends SplitPaneScreen {
             return;
         }
         CustomDropsMod.linkConfigToWorld(server, name);
-        CustomDropsMod.reloadForRunningWorld();
+        ClientCustomDropsMod.reloadForRunningWorld();
         statusMessage = "Overwrote this world with \"" + name + "\".";
         buildHub();
     }

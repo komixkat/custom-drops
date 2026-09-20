@@ -1,5 +1,6 @@
 package com.komixkat.customdrops.client.gui.screen;
 
+import com.komixkat.customdrops.ClientCustomDropsMod;
 import com.komixkat.customdrops.CustomDropsMod;
 import com.komixkat.customdrops.client.gui.Ui;
 import com.komixkat.customdrops.client.gui.widget.NavigationWidget;
@@ -157,7 +158,7 @@ public final class ImportsScreen extends SplitPaneScreen {
             return;
         }
         ConfigLoader.save(CustomDropsMod.worldConfigDir(server), staging);
-        CustomDropsMod.reloadForRunningWorld();
+        ClientCustomDropsMod.reloadForRunningWorld();
         statusMessage = "Applied \"" + stagedName + "\" to this world and reloaded.";
         buildHub();
     }

@@ -1,8 +1,10 @@
 package com.komixkat.customdrops.client.gui.screen;
 
+import com.komixkat.customdrops.ClientCustomDropsMod;
 import com.komixkat.customdrops.CustomDropsMod;
 import com.komixkat.customdrops.client.gui.Ui;
 import com.komixkat.customdrops.client.gui.widget.ScrollablePane;
+import com.komixkat.customdrops.client.network.ServerConfigCache;
 import com.komixkat.customdrops.config.ConfigProfiles;
 import com.komixkat.customdrops.config.CustomDropsConfig;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -18,6 +20,8 @@ public final class ChaosApplyScreen extends SplitPaneScreen {
     private final CustomDropsConfig config;
     private final int itemCount;
     private final int sourceCount;
+    private boolean waitingForConfirm = false;
+    private long sendStamp = 0;
     private String statusMessage = "";
 
     public ChaosApplyScreen(net.minecraft.client.gui.screens.Screen parent,
@@ -75,8 +79,22 @@ public final class ChaosApplyScreen extends SplitPaneScreen {
         if (server == null) {
             pane.addLabel(cur.x, cur.y, "You are not in a single-player world right now.", Ui.WARN);
             cur.y += Ui.LINE_H + 2;
-            pane.addLabel(cur.x, cur.y, "Join a world to apply the lootstorm to it.", Ui.DIM);
+            if (ServerConfigCache.connected() && ServerConfigCache.canEdit()) {
+                pane.addLabel(cur.x, cur.y, "But you're an operator on this server:", Ui.DIM);
+                cur.y += Ui.LINE_H + 2;
+                pane.addLabel(cur.x, cur.y, "you can push the lootstorm straight to the server.", Ui.DIM);
+            } else if (ServerConfigCache.connected()) {
+                pane.addLabel(cur.x, cur.y, "You're connected to a server but not an operator there.", Ui.DIM);
+                cur.y += Ui.LINE_H + 2;
+                pane.addLabel(cur.x, cur.y, "Join a world to apply the lootstorm to it.", Ui.DIM);
+            } else {
+                pane.addLabel(cur.x, cur.y, "Join a world to apply the lootstorm to it.", Ui.DIM);
+            }
             cur.y += Ui.LINE_H + 10;
+            if (ServerConfigCache.connected() && ServerConfigCache.canEdit()) {
+                pane.addButton(cur, cur.x, cur.y, Math.min(260, cur.w), "Push to This Server", this::confirmPushToServer);
+                cur.y += Ui.BUTTON_H + 12;
+            }
         } else {
             pane.addLabel(cur.x, cur.y, "Applies the lootstorm to this world's drops right now.", Ui.MUTED);
             cur.y += Ui.LINE_H + 2;
@@ -132,9 +150,39 @@ public final class ChaosApplyScreen extends SplitPaneScreen {
             return;
         }
         CustomDropsMod.linkConfigToWorld(server, configName);
-        CustomDropsMod.reloadForRunningWorld();
+        ClientCustomDropsMod.reloadForRunningWorld();
         statusMessage = "Overwrote this world with \"" + configName + "\".";
         buildHub();
+    }
+
+    private void confirmPushToServer() {
+        this.minecraft.gui.setScreen(new ConfirmDialogScreen(this,
+            "Overwrite this server's rules with \"" + configName + "\"?",
+            List.of("Replaces all rules on this server with the lootstorm.",
+                "The server saves it as this world's config."),
+            "Push to Server", this::performPushToServer));
+    }
+
+    private void performPushToServer() {
+        if (!ServerConfigCache.connected() || !ServerConfigCache.canEdit()) {
+            statusMessage = "Not connected to a server you can edit.";
+            buildHub();
+            return;
+        }
+        ServerConfigCache.pushConfig(config);
+        waitingForConfirm = true;
+        sendStamp = System.currentTimeMillis();
+        statusMessage = "Sent to server. Waiting for confirmation...";
+        buildHub();
+    }
+
+    @Override
+    public void tick() {
+        if (waitingForConfirm && ServerConfigCache.receivedAt() > sendStamp) {
+            waitingForConfirm = false;
+            statusMessage = "Lootstorm applied to the server.";
+            buildHub();
+        }
     }
 
     private void confirmSetActive() {

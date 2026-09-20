@@ -1,5 +1,6 @@
 package com.komixkat.customdrops.client.gui.screen;
 
+import com.komixkat.customdrops.ClientCustomDropsMod;
 import com.komixkat.customdrops.CustomDropsMod;
 import com.komixkat.customdrops.client.autocomplete.RegistryIndex;
 import com.komixkat.customdrops.client.gui.Ui;
@@ -334,7 +335,7 @@ public abstract class SplitPaneScreen extends Screen {
 
     protected void save() {
         CustomDropsMod.saveGlobalConfig();
-        CustomDropsMod.reloadForRunningWorld();
+        ClientCustomDropsMod.reloadForRunningWorld();
         dirty = false;
         updateSaveButton();
         showToast("Saved \u2713 - applied to the running world");

@@ -8,13 +8,14 @@ import com.komixkat.customdrops.loot.LootTableInjector;
 import com.komixkat.customdrops.network.OpenGuiPayload;
 import com.komixkat.customdrops.network.SyncPayload;
 import com.komixkat.customdrops.registry.VanillaLootTableRegistry;
+import com.komixkat.customdrops.server.PermissionSyncTracker;
+import com.komixkat.customdrops.server.network.ConfigEditHandler;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.client.Minecraft;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
@@ -51,11 +52,15 @@ public final class CustomDropsMod implements ModInitializer {
 
         SyncPayload.register();
         OpenGuiPayload.register();
+        PermissionSyncTracker.register();
+        ConfigEditHandler.register();
 
         ServerLifecycleEvents.SERVER_STARTED.register(this::onServerStarted);
         ServerLifecycleEvents.SERVER_STOPPING.register(this::onServerStopping);
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) ->
             SyncPayload.sendTo(handler.getPlayer(), config));
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) ->
+            PermissionSyncTracker.remove(handler.getPlayer()));
 
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
             dispatcher.register(Commands.literal("cd")
@@ -133,21 +138,6 @@ public final class CustomDropsMod implements ModInitializer {
         LOGGER.info("Custom Drops active profile switched to \"{}\": {} mob, {} block, {} chest, {} fishing, {} equipment",
             ConfigProfiles.active(), config.mobDrops().size(), config.blockDrops().size(),
             config.chestLoot().size(), config.fishingLoot().size(), config.equipmentOverrides().size());
-    }
-
-    public static void reloadForRunningWorld() {
-        MinecraftServer server = Minecraft.getInstance().getSingleplayerServer();
-        if (server == null) {
-            reloadGlobalConfig();
-            return;
-        }
-        reloadConfig(server);
-        server.reloadResources(server.getPackRepository().getSelectedIds())
-            .thenRun(() -> SyncPayload.broadcast(server, config))
-            .exceptionally(throwable -> {
-                CustomDropsMod.LOGGER.error("Failed to reload resources after config save", throwable);
-                return null;
-            });
     }
 
     public static Path worldConfigDir(MinecraftServer server) {

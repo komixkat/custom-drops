@@ -1,7 +1,9 @@
 package com.komixkat.customdrops.client.gui.screen;
 
 import com.komixkat.customdrops.CustomDropsMod;
+import com.komixkat.customdrops.client.gui.Ui;
 import com.komixkat.customdrops.client.gui.widget.EntryFormWidget;
+import com.komixkat.customdrops.client.network.ServerConfigCache;
 import com.komixkat.customdrops.config.CustomDropsConfig;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
@@ -206,16 +208,27 @@ public abstract class LootRuleScreen<T> extends SplitPaneScreen {
         }
         if (form != null && form.isOpen()) {
             form.render(guiGraphics, mouseX, mouseY, delta);
-            return;
+        } else {
+            var font = net.minecraft.client.Minecraft.getInstance().font;
+            guiGraphics.text(font, categoryTitle(), rightPanelX + 8, contentY + 16, 0xFFE0E0E0, false);
+            guiGraphics.text(font, "Each " + singularLabel().toLowerCase() + " targets one source.",
+                rightPanelX + 8, contentY + 36, 0xFF888888, false);
+            guiGraphics.text(font, "Pick a rule on the left to edit it, or press \"New " + singularLabel() + "\".",
+                rightPanelX + 8, contentY + 50, 0xFF888888, false);
+            guiGraphics.text(font, applyHint(),
+                rightPanelX + 8, contentY + 64, 0xFF888888, false);
         }
-        var font = net.minecraft.client.Minecraft.getInstance().font;
-        guiGraphics.text(font, categoryTitle(), rightPanelX + 8, contentY + 16, 0xFFE0E0E0, false);
-        guiGraphics.text(font, "Each " + singularLabel().toLowerCase() + " targets one source.",
-            rightPanelX + 8, contentY + 36, 0xFF888888, false);
-        guiGraphics.text(font, "Pick a rule on the left to edit it, or press \"New " + singularLabel() + "\".",
-            rightPanelX + 8, contentY + 50, 0xFF888888, false);
-        guiGraphics.text(font, "Rules only take effect after you press Save.",
-            rightPanelX + 8, contentY + 64, 0xFF888888, false);
+        if (!statusMessage.isEmpty()) {
+            drawStatus(guiGraphics, statusMessage, Ui.WARN);
+        }
+    }
+
+    private String applyHint() {
+        if (mode == Mode.REMOTE) {
+            return readOnly ? "Server rules are read-only for you here."
+                : "Rules only take effect after you press Send to Server.";
+        }
+        return "Rules only take effect after you press Save.";
     }
 
     @Override
@@ -246,9 +259,38 @@ public abstract class LootRuleScreen<T> extends SplitPaneScreen {
     }
 
     protected Runnable remoteSendHandler = null;
+    private String statusMessage = "";
+    private boolean waitingForConfirm = false;
+    private long sendStamp = 0;
 
     public void setRemoteSendHandler(Runnable handler) {
         this.remoteSendHandler = handler;
+    }
+
+    @Override
+    public void markChanged() {
+        super.markChanged();
+        if (mode == Mode.REMOTE && !readOnly && !waitingForConfirm) {
+            statusMessage = "Edit pending - press \"Send to Server\" to apply it to the server.";
+        }
+    }
+
+    private void onRemoteSend() {
+        if (remoteSendHandler != null) {
+            remoteSendHandler.run();
+        }
+        waitingForConfirm = true;
+        sendStamp = System.currentTimeMillis();
+        statusMessage = "Sent to server. Waiting for confirmation...";
+    }
+
+    @Override
+    public void tick() {
+        if (waitingForConfirm && ServerConfigCache.receivedAt() > sendStamp) {
+            waitingForConfirm = false;
+            statusMessage = "Applied by the server.";
+            onEntryListChanged();
+        }
     }
 
     @Override
@@ -258,7 +300,7 @@ public abstract class LootRuleScreen<T> extends SplitPaneScreen {
                 addBottomBarButton("+ New " + singularLabel(), this::addNewRule);
             }
         } else if (mode == Mode.REMOTE && !readOnly && remoteSendHandler != null) {
-            addBottomBarButton("Send to Server", remoteSendHandler);
+            addBottomBarButton("Send to Server", this::onRemoteSend);
         }
     }
 

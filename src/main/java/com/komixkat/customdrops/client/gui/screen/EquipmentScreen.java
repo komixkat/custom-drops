@@ -3,6 +3,7 @@ package com.komixkat.customdrops.client.gui.screen;
 import com.komixkat.customdrops.CustomDropsMod;
 import com.komixkat.customdrops.client.gui.Ui;
 import com.komixkat.customdrops.client.gui.widget.ScrollablePane;
+import com.komixkat.customdrops.client.network.ServerConfigCache;
 import com.komixkat.customdrops.config.CustomDropsConfig;
 import com.komixkat.customdrops.config.schema.EquipmentOverrideEntry;
 import com.komixkat.customdrops.config.schema.EquipmentOverrideEntry.EquipmentSlotGroup;
@@ -28,6 +29,9 @@ public final class EquipmentScreen extends SplitPaneScreen {
     private final Supplier<CustomDropsConfig> config;
     private final LootRuleScreen.Mode mode;
     private Runnable remoteSendHandler = null;
+    private String statusMessage = "";
+    private boolean waitingForConfirm = false;
+    private long sendStamp = 0;
 
     public EquipmentScreen(net.minecraft.client.gui.screens.Screen parent) {
         super(parent, Component.translatable("customdrops.config.category.equipment"));
@@ -111,6 +115,7 @@ public final class EquipmentScreen extends SplitPaneScreen {
         list.add(new EquipmentOverrideEntry("", false,
             EquipmentSlotGroup.MAIN_HAND, EquipmentOverrideEntry.ALWAYS_DROP));
         selectedKey = entryLabel(list.get(list.size() - 1));
+        notePendingEdit();
         refreshNav();
         openDetails(list.size() - 1);
     }
@@ -246,6 +251,7 @@ public final class EquipmentScreen extends SplitPaneScreen {
         EquipmentOverrideEntry built = new EquipmentOverrideEntry(stripHash(targetId), isTag, slot, dropChance);
         if (list.get(selectedIndex).equals(built)) return;
         list.set(selectedIndex, built);
+        notePendingEdit();
         markDirty();
     }
 
@@ -254,6 +260,7 @@ public final class EquipmentScreen extends SplitPaneScreen {
         List<EquipmentOverrideEntry> list = list();
         if (selectedIndex < 0) return;
         list.add(new EquipmentOverrideEntry(stripHash(targetId), isTag, slot, dropChance));
+        notePendingEdit();
         markDirty();
         refreshNav();
         selectedIndex = list.size() - 1;
@@ -266,6 +273,7 @@ public final class EquipmentScreen extends SplitPaneScreen {
         List<EquipmentOverrideEntry> list = list();
         if (selectedIndex >= 0 && selectedIndex < list.size()) {
             list.remove(selectedIndex);
+            notePendingEdit();
             markDirty();
         }
         clearDetails();
@@ -335,10 +343,11 @@ public final class EquipmentScreen extends SplitPaneScreen {
             guiGraphics.text(font, "Equipment Drop Overrides", rightPanelX + 8, contentY + 16, Ui.TEXT, false);
             guiGraphics.text(font, "No override selected. Pick one from the left", rightPanelX + 8, contentY + 36, Ui.MUTED, false);
             guiGraphics.text(font, "panel, or \"New Equipment Override\".", rightPanelX + 8, contentY + 48, Ui.MUTED, false);
-            return;
-        }
-        if (pane != null) {
+        } else if (pane != null) {
             pane.render(guiGraphics, mouseX, mouseY, delta);
+        }
+        if (!statusMessage.isEmpty()) {
+            drawStatus(guiGraphics, statusMessage, Ui.WARN);
         }
     }
 
@@ -376,7 +385,31 @@ public final class EquipmentScreen extends SplitPaneScreen {
                 addBottomBarButton("+ New Override", this::addNew);
             }
         } else if (mode == LootRuleScreen.Mode.REMOTE && !readOnly && remoteSendHandler != null) {
-            addBottomBarButton("Send to Server", remoteSendHandler);
+            addBottomBarButton("Send to Server", this::onRemoteSend);
+        }
+    }
+
+    private void onRemoteSend() {
+        if (remoteSendHandler != null) {
+            remoteSendHandler.run();
+        }
+        waitingForConfirm = true;
+        sendStamp = System.currentTimeMillis();
+        statusMessage = "Sent to server. Waiting for confirmation...";
+    }
+
+    private void notePendingEdit() {
+        if (mode == LootRuleScreen.Mode.REMOTE && !readOnly && !waitingForConfirm) {
+            statusMessage = "Edit pending - press \"Send to Server\" to apply it to the server.";
+        }
+    }
+
+    @Override
+    public void tick() {
+        if (waitingForConfirm && ServerConfigCache.receivedAt() > sendStamp) {
+            waitingForConfirm = false;
+            statusMessage = "Applied by the server.";
+            refreshNav();
         }
     }
 

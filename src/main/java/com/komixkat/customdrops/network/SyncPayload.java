@@ -4,6 +4,7 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.komixkat.customdrops.CustomDropsMod;
 import com.komixkat.customdrops.config.CustomDropsConfig;
+import com.komixkat.customdrops.server.PermissionSyncTracker;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -46,20 +47,16 @@ public record SyncPayload(String configJson, boolean canEdit) implements CustomP
     public static void sendTo(ServerPlayer player, CustomDropsConfig config) {
         if (player == null) return;
         try {
-            ServerPlayNetworking.send(player, fromConfig(config, hasOpPermission(player)));
+            boolean canEdit = hasOpPermission(player);
+            PermissionSyncTracker.recordSent(player, canEdit);
+            ServerPlayNetworking.send(player, fromConfig(config, canEdit));
         } catch (Throwable t) {
             CustomDropsMod.LOGGER.debug("Could not send sync payload to player", t);
         }
     }
 
     public static void broadcast(MinecraftServer server, CustomDropsConfig config) {
-        server.getPlayerList().getPlayers().forEach(player -> {
-            try {
-                ServerPlayNetworking.send(player, fromConfig(config, hasOpPermission(player)));
-            } catch (Throwable t) {
-                CustomDropsMod.LOGGER.debug("Could not broadcast sync payload", t);
-            }
-        });
+        server.getPlayerList().getPlayers().forEach(player -> sendTo(player, config));
     }
 
     public static void rebroadcast(MinecraftServer server) {

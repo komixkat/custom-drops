@@ -20,6 +20,8 @@ public final class ServerConfigScreen extends SplitPaneScreen {
 
     private ScrollablePane pane;
     private boolean localPending = false;
+    private boolean waitingForConfirm = false;
+    private long sendStamp = 0;
     private String statusMessage = "";
 
     public ServerConfigScreen(net.minecraft.client.gui.screens.Screen parent) {
@@ -174,8 +176,19 @@ public final class ServerConfigScreen extends SplitPaneScreen {
     private void onSend() {
         ServerConfigCache.sendToServer();
         localPending = false;
+        waitingForConfirm = true;
+        sendStamp = System.currentTimeMillis();
         statusMessage = "Sent to server. Waiting for confirmation...";
         rebuildPanel();
+    }
+
+    @Override
+    public void tick() {
+        if (waitingForConfirm && ServerConfigCache.receivedAt() > sendStamp) {
+            waitingForConfirm = false;
+            statusMessage = "Applied by the server.";
+            rebuildPanel();
+        }
     }
 
     @Override
