@@ -1,5 +1,5 @@
 plugins {
-    id 'net.fabricmc.fabric-loom' version '1.17.19'
+    id 'net.fabricmc.fabric-loom' version '1.20.2'
     id 'maven-publish'
 }
 
@@ -14,6 +14,7 @@ base {
 }
 
 repositories {
+    mavenCentral()
     maven { url 'https://maven.shedaniel.me/' }
     maven { url 'https://maven.terraformersmc.com/releases/' }
 }
@@ -39,28 +40,38 @@ processResources {
 
 def generatedCompatDir = layout.buildDirectory.dir("generated/compat")
 
-def isModernCompatApi = { String v ->
+def atLeast = { String v, int major, int minor ->
     def parts = v.tokenize('.').collect { it.toInteger() }
-    parts.size() >= 2 && (parts[0] > 26 || (parts[0] == 26 && parts[1] >= 3))
+    parts.size() >= 2 && (parts[0] > major || (parts[0] == major && parts[1] >= minor))
 }
 
-def compatTemplate = isModernCompatApi(targetMinecraftVersion) ? 'Compat.Modern.java' : 'Compat.Legacy.java'
+def isModernCompatApi = { String v -> atLeast(v, 26, 3) }
+def isNewApi = { String v -> atLeast(v, 26, 4) }
+
+def compatTemplates = [
+    'Compat.java'             : (isModernCompatApi(targetMinecraftVersion) ? 'Compat.Modern.java' : 'Compat.Legacy.java'),
+    'CompatLootCondition.java': (isNewApi(targetMinecraftVersion) ? 'LootConditions.Modern.java' : 'LootConditions.Legacy.java'),
+    'CompatGui.java'          : (isNewApi(targetMinecraftVersion) ? 'Gui.Modern.java' : 'Gui.Legacy.java'),
+]
 
 def generateCompat = tasks.register('generateCompat') {
     group = 'customdrops'
-    description = 'Generates the version-gated Compat.java facade (Legacy < 26.3 or Modern >= 26.3) so the same source tree compiles against both Minecraft API eras. Re-renders whenever the target Minecraft version or template changes.'
+    description = 'Generates version-gated compatibility classes so one source tree compiles across Minecraft API eras. Re-renders whenever the target Minecraft version or templates change.'
     outputs.dir(generatedCompatDir)
     inputs.property('minecraftVersion', targetMinecraftVersion)
-    inputs.property('template', compatTemplate)
+    inputs.property('templates', compatTemplates)
+    inputs.files(compatTemplates.values().collect { name -> new File(projectDir, "gradle/compat/${name}") })
     doLast {
-        def templateFile = new File(projectDir, "gradle/compat/${compatTemplate}")
-        if (!templateFile.exists()) {
-            throw new GradleException("Missing compat template ${templateFile}: expected gradle/compat/${compatTemplate} for Minecraft ${targetMinecraftVersion}")
+        compatTemplates.each { outputName, templateName ->
+            def templateFile = new File(projectDir, "gradle/compat/${templateName}")
+            if (!templateFile.exists()) {
+                throw new GradleException("Missing compat template ${templateFile}: expected gradle/compat/${templateName} for Minecraft ${targetMinecraftVersion}")
+            }
+            def outFile = new File(generatedCompatDir.get().asFile, "com/komixkat/customdrops/compat/${outputName}")
+            outFile.parentFile.mkdirs()
+            templateFile.withInputStream { ins -> outFile.withOutputStream { ous -> ous << ins } }
+            logger.lifecycle("customdrops: generated ${outputName} from ${templateName} for Minecraft ${targetMinecraftVersion}")
         }
-        def outFile = new File(generatedCompatDir.get().asFile, 'com/komixkat/customdrops/compat/Compat.java')
-        outFile.parentFile.mkdirs()
-        templateFile.withInputStream { ins -> outFile.withOutputStream { ous -> ous << ins } }
-        logger.lifecycle("customdrops: generated Compat.java from ${compatTemplate} for Minecraft ${targetMinecraftVersion}")
     }
 }
 

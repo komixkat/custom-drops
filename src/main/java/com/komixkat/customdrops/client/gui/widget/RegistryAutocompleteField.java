@@ -1,4 +1,5 @@
 package com.komixkat.customdrops.client.gui.widget;
+import com.komixkat.customdrops.compat.CompatGui;
 
 import com.komixkat.customdrops.client.autocomplete.RegistryIndex;
 import com.komixkat.customdrops.client.autocomplete.SuggestionProvider;
@@ -166,9 +167,12 @@ public final class RegistryAutocompleteField extends EditBox {
         registryIndex.incrementPopularity(selected.id());
     }
 
-    @Override
     public void extractWidgetRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float delta) {
-        super.extractWidgetRenderState(guiGraphics, mouseX, mouseY, delta);
+        CompatGui.superWidgetRenderState((net.minecraft.client.gui.components.EditBox) this, guiGraphics);
+    }
+
+    public void extractWidgetRenderState(GuiGraphicsExtractor guiGraphics) {
+        CompatGui.superWidgetRenderState((net.minecraft.client.gui.components.EditBox) this, guiGraphics);
     }
 
     public void renderPopupLast(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float delta) {

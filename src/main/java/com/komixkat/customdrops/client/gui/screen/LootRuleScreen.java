@@ -1,4 +1,5 @@
 package com.komixkat.customdrops.client.gui.screen;
+import com.komixkat.customdrops.compat.CompatGui;
 
 import com.komixkat.customdrops.CustomDropsMod;
 import com.komixkat.customdrops.client.gui.Ui;
@@ -186,7 +187,7 @@ public abstract class LootRuleScreen<T> extends SplitPaneScreen {
         exampleButton = Button.builder(Component.literal(exampleRulesLabel()), b -> runExampleRules())
             .bounds(rightPanelX + PADDING, contentY + 80, Math.min(220, rightPanelWidth - PADDING * 2), 20)
             .build();
-        exampleButton.visible = false;
+        CompatGui.setVisible(exampleButton, false);
         addRenderableWidget(exampleButton);
     }
 
@@ -204,7 +205,7 @@ public abstract class LootRuleScreen<T> extends SplitPaneScreen {
                 && createHost() != null
                 && createHost().list().isEmpty()
                 && (form == null || !form.isOpen());
-            exampleButton.visible = showExamples;
+            CompatGui.setVisible(exampleButton, showExamples);
         }
         if (form != null && form.isOpen()) {
             form.render(guiGraphics, mouseX, mouseY, delta);

@@ -1,4 +1,5 @@
 package com.komixkat.customdrops.client.gui;
+import com.komixkat.customdrops.compat.CompatGui;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
@@ -22,8 +23,7 @@ public final class UiSfx {
 
     private static void play(float pitch) {
         try {
-            Minecraft.getInstance().getSoundManager()
-                .play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, pitch));
+            CompatGui.playUiClick(SoundEvents.UI_BUTTON_CLICK, pitch);
         } catch (Throwable t) {
             // audio unavailable
         }

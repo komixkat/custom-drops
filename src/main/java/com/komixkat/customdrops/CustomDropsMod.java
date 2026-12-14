@@ -74,7 +74,9 @@ public final class CustomDropsMod implements ModInitializer {
                     return Command.SINGLE_SUCCESS;
                 }))
                 .then(Commands.literal("reset")
-                    .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                    .requires(Commands.hasPermission(
+                        new net.minecraft.server.permissions.PermissionCheck.Require(
+                            net.minecraft.server.permissions.Permissions.COMMANDS_GAMEMASTER)))
                     .executes(context -> {
                         MinecraftServer server = context.getSource().getServer();
                         clearWorldConfig(server);

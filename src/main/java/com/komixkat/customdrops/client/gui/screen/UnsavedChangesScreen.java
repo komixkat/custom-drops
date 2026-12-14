@@ -1,4 +1,5 @@
 package com.komixkat.customdrops.client.gui.screen;
+import com.komixkat.customdrops.compat.CompatGui;
 
 import com.komixkat.customdrops.client.gui.Ui;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -51,8 +52,15 @@ public final class UnsavedChangesScreen extends Screen {
         ).bounds(left + 2 * (w + gap), buttonY, w, 20).build());
     }
 
-    @Override
+    public void extractRenderState(GuiGraphicsExtractor guiGraphics) {
+        renderContents(guiGraphics, 0, 0, 0);
+    }
+
     public void extractRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float delta) {
+        renderContents(guiGraphics, mouseX, mouseY, delta);
+    }
+
+    private void renderContents(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float delta) {
         extractTransparentBackground(guiGraphics);
         int cx = width / 2;
         int cy = height / 2;
@@ -69,7 +77,7 @@ public final class UnsavedChangesScreen extends Screen {
 
         for (GuiEventListener child : children()) {
             if (child instanceof Renderable r) {
-                r.extractRenderState(guiGraphics, mouseX, mouseY, delta);
+                CompatGui.render(r, guiGraphics, mouseX, mouseY, delta);
             }
         }
     }

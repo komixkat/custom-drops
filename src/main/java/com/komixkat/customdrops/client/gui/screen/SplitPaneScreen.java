@@ -1,4 +1,5 @@
 package com.komixkat.customdrops.client.gui.screen;
+import com.komixkat.customdrops.compat.CompatGui;
 
 import com.komixkat.customdrops.ClientCustomDropsMod;
 import com.komixkat.customdrops.CustomDropsMod;
@@ -124,7 +125,7 @@ public abstract class SplitPaneScreen extends Screen {
         Button b = Button.builder(Component.literal(label), btn -> onPress.run())
             .bounds(x, barY + 2, Math.max(1, w), BOTTOM_BAR_HEIGHT - 4).build();
         boolean fits = available >= Math.min(56, w);
-        b.visible = fits;
+        CompatGui.setVisible(b, fits);
         b.active = fits;
         extraButtonRight = x - Ui.GAP;
         addRenderableWidget(b);
@@ -169,8 +170,15 @@ public abstract class SplitPaneScreen extends Screen {
 
     protected void renderContent(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float delta) {}
 
-    @Override
+    public void extractRenderState(GuiGraphicsExtractor guiGraphics) {
+        renderContents(guiGraphics, 0, 0, 0);
+    }
+
     public void extractRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float delta) {
+        renderContents(guiGraphics, mouseX, mouseY, delta);
+    }
+
+    private void renderContents(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float delta) {
         extractTransparentBackground(guiGraphics);
 
         int barTop = height - BOTTOM_BAR_HEIGHT;
@@ -196,7 +204,7 @@ public abstract class SplitPaneScreen extends Screen {
 
         for (GuiEventListener child : children()) {
             if (child instanceof Renderable r) {
-                r.extractRenderState(guiGraphics, mouseX, mouseY, delta);
+                CompatGui.render(r, guiGraphics, mouseX, mouseY, delta);
             }
         }
 

@@ -15,6 +15,7 @@ public abstract class Mob extends LivingEntity implements Targeting, EquipmentUs
 	public static final String TAG_PERSISTENCE_REQUIRED = "PersistenceRequired";
 	public int ambientSoundTime;
 	protected int xpReward;
+	protected boolean overrideLookControl;
 	protected LookControl lookControl;
 	protected MoveControl moveControl;
 	protected JumpControl jumpControl;
@@ -35,6 +36,9 @@ public abstract class Mob extends LivingEntity implements Targeting, EquipmentUs
 	public MoveControl getMoveControl() {
 	public JumpControl getJumpControl() {
 	public PathNavigation getNavigation() {
+	public void disableLookControlThisTick() {
+	public boolean isLookControlActive() {
+	public void forceSetRotation(final float yRot, final boolean relativeY, final float xRot, final boolean relativeX) {
 	public @Nullable LivingEntity getControllingPassenger() {
 	public Sensing getSensing() {
 	public @Nullable LivingEntity getTarget() {
@@ -156,7 +160,7 @@ public abstract class Mob extends LivingEntity implements Targeting, EquipmentUs
 	public boolean isWithinMeleeAttackRange(final LivingEntity target) {
 	protected AABB getAttackBoundingBox(final double horizontalExpansion) {
 	public boolean doHurtTarget(final ServerLevel level, final Entity target) {
-	protected void jumpInLiquid(final TagKey<Fluid> type) {
+	protected void jumpInLiquid(final List<Holder<Fluid>> fluidTypes) {
 	public void removeFreeWill() {
 	public GoalSelector getGoalSelector() {
 	public void removeAllGoals(final Predicate<Goal> predicate) {

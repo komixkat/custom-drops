@@ -9,9 +9,14 @@ on:
     - cron: '0 6 * * *'
   workflow_dispatch:
 
+concurrency:
+  group: custom-drops-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
 permissions:
   contents: write
   actions: read
+  issues: write
 
 jobs:
   discover-versions:
@@ -101,28 +106,41 @@ jobs:
       matrix:
         target: ${{ fromJson(needs.discover-versions.outputs.targets) }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: ${{ matrix.target.java }}
 
-      - uses: gradle/actions/setup-gradle@v3
+      - uses: gradle/actions/setup-gradle@v6
         with:
-          gradle-version: 9.5.1
+          gradle-version: wrapper
 
       - name: Build for Minecraft ${{ matrix.target.minecraft }} (Java ${{ matrix.target.java }})
         env:
           LOADER: ${{ matrix.target.loader }}
           FABRIC_API: ${{ matrix.target.fabric_api }}
         run: |
+          set -euo pipefail
           ARGS="-Pminecraft_version=${{ matrix.target.minecraft }} -Pmod_version=${{ matrix.target.minecraft }}"
           if [ -n "$LOADER" ]; then ARGS="$ARGS -Ploader_version=$LOADER"; fi
           if [ -n "$FABRIC_API" ]; then ARGS="$ARGS -Pfabric_version=$FABRIC_API"; fi
-          gradle build $ARGS
 
-      - uses: actions/upload-artifact@v4
+          set +e
+          ./gradlew build $ARGS 2>&1 | tee /tmp/custom-drops-build.log
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ] && grep -qE 'Failed to setup Minecraft|NumberFormatException' /tmp/custom-drops-build.log; then
+            echo "Loom failed to set up Minecraft ${{ matrix.target.minecraft }}, trying a newer Loom"
+            chmod +x .github/scripts/upgrade-loom.sh
+            if .github/scripts/upgrade-loom.sh; then
+              ./gradlew build $ARGS 2>&1 | tee /tmp/custom-drops-build-retry.log
+              status=${PIPESTATUS[0]}
+            fi
+          fi
+          exit "$status"
+
+      - uses: actions/upload-artifact@v7
         with:
           name: customdrops-${{ matrix.target.minecraft }}
           path: build/libs/*.jar
@@ -132,7 +150,7 @@ jobs:
     if: needs.discover-versions.outputs.targets != '[]'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Pick newest discovered Minecraft version
         id: newest
@@ -142,17 +160,30 @@ jobs:
           echo "java=$(echo "$NEWEST_TARGET" | jq -r '.java')" >> "$GITHUB_OUTPUT"
           echo "loader=$(echo "$NEWEST_TARGET" | jq -r '.loader')" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: ${{ steps.newest.outputs.java }}
 
-      - uses: gradle/actions/setup-gradle@v3
+      - uses: gradle/actions/setup-gradle@v6
         with:
-          gradle-version: 9.5.1
+          gradle-version: wrapper
 
       - name: Decompile Minecraft ${{ steps.newest.outputs.version }} sources
-        run: gradle genSourcesWithVineflower -Pminecraft_version=${{ steps.newest.outputs.version }} -Ploader_version=${{ steps.newest.outputs.loader }}
+        run: |
+          set -euo pipefail
+          set +e
+          ./gradlew genSourcesWithVineflower -Pminecraft_version=${{ steps.newest.outputs.version }} -Ploader_version=${{ steps.newest.outputs.loader }} 2>&1 | tee /tmp/custom-drops-sources.log
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ] && grep -qE 'Failed to setup Minecraft|NumberFormatException' /tmp/custom-drops-sources.log; then
+            echo "Loom failed to set up Minecraft ${{ steps.newest.outputs.version }}, trying a newer Loom"
+            chmod +x .github/scripts/upgrade-loom.sh
+            if .github/scripts/upgrade-loom.sh; then
+              ./gradlew genSourcesWithVineflower -Pminecraft_version=${{ steps.newest.outputs.version }} -Ploader_version=${{ steps.newest.outputs.loader }} 2>&1 | tee /tmp/custom-drops-sources-retry.log
+              status=${PIPESTATUS[0]}
+            fi
+          fi
+          exit "$status"
 
       - name: Extract signatures of tracked classes
         run: |
@@ -224,18 +255,20 @@ jobs:
           fi
           exit "$DRIFT"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: api-drift-report
           path: api-drift-report/
 
   release:
-    if: (github.event_name == 'push' || github.event_name == 'schedule') && needs.discover-versions.outputs.targets != '[]'
-    needs: [discover-versions, build]
+    needs: [discover-versions, build, check-api-drift]
+    if: (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.discover-versions.outputs.targets != '[]' && needs.check-api-drift.result == 'success'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
         with:
           path: artifacts
 
@@ -251,11 +284,87 @@ jobs:
             [ -e "${jars[0]}" ] || continue
             echo "Publishing v${mc}"
             if gh release view "v${mc}" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-              gh release delete "v${mc}" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag
+              gh release upload "v${mc}" "${jars[@]}" --repo "$GITHUB_REPOSITORY" --clobber
+              gh release edit "v${mc}" --repo "$GITHUB_REPOSITORY" --title "Custom Drops v${mc}" --notes "Custom Drops for Minecraft ${mc}, built automatically by GitHub Actions."
+            else
+              gh release create "v${mc}" "${jars[@]}" \
+                --repo "$GITHUB_REPOSITORY" \
+                --target "$GITHUB_SHA" \
+                --title "Custom Drops v${mc}" \
+                --notes "Custom Drops for Minecraft ${mc}, built automatically by GitHub Actions."
             fi
-            gh release create "v${mc}" "${jars[@]}" \
-              --repo "$GITHUB_REPOSITORY" \
-              --target "$GITHUB_SHA" \
-              --title "Custom Drops v${mc}" \
-              --notes "Custom Drops for Minecraft ${mc}, built automatically by GitHub Actions."
           done
+
+  keepalive:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Keep scheduled workflows active
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          last_commit=$(git log -1 --format=%ct)
+          now=$(date +%s)
+          age_days=$(( (now - last_commit) / 86400 ))
+          if [ "$age_days" -lt 45 ]; then
+            echo "Last commit was $age_days days ago; no keepalive commit needed."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit --allow-empty -m "chore: keep scheduled workflows active [skip ci]"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+
+  report-failure:
+    needs: [ discover-versions, build, check-api-drift, release, keepalive ]
+    runs-on: ubuntu-latest
+    if: |
+      always() &&
+      github.event_name == 'schedule' &&
+      (needs.discover-versions.result == 'failure' ||
+       needs.build.result == 'failure' ||
+       needs.check-api-drift.result == 'failure' ||
+       needs.release.result == 'failure' ||
+       needs.keepalive.result == 'failure')
+    steps:
+      - name: Open or update failure issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          title="Scheduled custom-drops build failure"
+          existing=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --search "$title in:title" --limit 1 --json number --jq '.[0].number // empty')
+          body="The scheduled custom-drops build failed. Run: $RUN_URL"
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" -R "$GITHUB_REPOSITORY" --body "$body"
+          else
+            gh issue create -R "$GITHUB_REPOSITORY" --title "$title" --body "$body"
+          fi
+
+  report-success:
+    needs: [ discover-versions, build, check-api-drift, release, keepalive ]
+    runs-on: ubuntu-latest
+    if: |
+      always() &&
+      github.event_name == 'schedule' &&
+      needs.discover-versions.result == 'success' &&
+      needs.keepalive.result == 'success' &&
+      needs.build.result != 'failure' &&
+      needs.check-api-drift.result != 'failure' &&
+      needs.release.result != 'failure'
+    steps:
+      - name: Close failure issue if open
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          title="Scheduled custom-drops build failure"
+          existing=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --search "$title in:title" --limit 1 --json number --jq '.[0].number // empty')
+          if [ -n "$existing" ]; then
+            gh issue close "$existing" -R "$GITHUB_REPOSITORY" --comment "The scheduled build is passing again: $RUN_URL"
+          fi

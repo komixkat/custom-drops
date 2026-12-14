@@ -1,8 +1,9 @@
 package com.komixkat.customdrops.loot;
 
-import com.mojang.serialization.MapCodec;
 import com.komixkat.customdrops.compat.Compat;
+import com.komixkat.customdrops.compat.CompatLootCondition;
 import com.komixkat.customdrops.config.schema.LootConditionEntry;
+import com.mojang.serialization.MapCodec;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
@@ -46,11 +47,15 @@ public final class LootConditionRegistry {
         };
     }
 
-    private record SilkTouchCondition(boolean inverted) implements LootItemCondition {
+    private static final class SilkTouchCondition extends CompatLootCondition {
+        private final boolean inverted;
+
+        private SilkTouchCondition(boolean inverted) {
+            this.inverted = inverted;
+        }
 
         static LootItemCondition.Builder builder(boolean inverted) {
-            SilkTouchCondition condition = new SilkTouchCondition(inverted);
-            return () -> condition;
+            return () -> new SilkTouchCondition(inverted);
         }
 
         @Override
@@ -59,7 +64,7 @@ public final class LootConditionRegistry {
         }
 
         @Override
-        public Set<ContextKey<?>> getReferencedContextParams() {
+        protected Set<ContextKey<?>> requiredParams() {
             return Set.of(LootContextParams.TOOL);
         }
 
@@ -87,11 +92,15 @@ public final class LootConditionRegistry {
         }
     }
 
-    private record FortuneCondition(int level) implements LootItemCondition {
+    private static final class FortuneCondition extends CompatLootCondition {
+        private final int level;
+
+        private FortuneCondition(int level) {
+            this.level = level;
+        }
 
         static LootItemCondition.Builder builder(int level) {
-            FortuneCondition condition = new FortuneCondition(level);
-            return () -> condition;
+            return () -> new FortuneCondition(level);
         }
 
         @Override
@@ -100,7 +109,7 @@ public final class LootConditionRegistry {
         }
 
         @Override
-        public Set<ContextKey<?>> getReferencedContextParams() {
+        protected Set<ContextKey<?>> requiredParams() {
             return Set.of(LootContextParams.TOOL);
         }
 
@@ -122,11 +131,10 @@ public final class LootConditionRegistry {
      * is on fire. For mob drops the target is the mob itself; for block drops the
      * target is the entity that broke the block.
      */
-    private record OnFireCondition() implements LootItemCondition {
+    private static final class OnFireCondition extends CompatLootCondition {
 
         static LootItemCondition.Builder builder() {
-            OnFireCondition condition = new OnFireCondition();
-            return () -> condition;
+            return OnFireCondition::new;
         }
 
         @Override
@@ -135,7 +143,7 @@ public final class LootConditionRegistry {
         }
 
         @Override
-        public Set<ContextKey<?>> getReferencedContextParams() {
+        protected Set<ContextKey<?>> requiredParams() {
             return Set.of(LootContextParams.THIS_ENTITY);
         }
 
@@ -150,11 +158,10 @@ public final class LootConditionRegistry {
      * Passes when the attacking entity (the {@code attacking_entity} of the loot
      * context, i.e. the killer for mob drops) is on fire.
      */
-    private record EntityOnFireCondition() implements LootItemCondition {
+    private static final class EntityOnFireCondition extends CompatLootCondition {
 
         static LootItemCondition.Builder builder() {
-            EntityOnFireCondition condition = new EntityOnFireCondition();
-            return () -> condition;
+            return EntityOnFireCondition::new;
         }
 
         @Override
@@ -163,7 +170,7 @@ public final class LootConditionRegistry {
         }
 
         @Override
-        public Set<ContextKey<?>> getReferencedContextParams() {
+        protected Set<ContextKey<?>> requiredParams() {
             return Set.of(LootContextParams.ATTACKING_ENTITY);
         }
 
@@ -181,11 +188,15 @@ public final class LootConditionRegistry {
      * in {@code EnchantedCountIncreaseFunction}, which reads the killer's
      * enchantments directly: mob drop contexts do not carry a {@code tool} param.
      */
-    private record LootingLevelAtLeastCondition(int level) implements LootItemCondition {
+    private static final class LootingLevelAtLeastCondition extends CompatLootCondition {
+        private final int level;
+
+        private LootingLevelAtLeastCondition(int level) {
+            this.level = level;
+        }
 
         static LootItemCondition.Builder builder(int level) {
-            LootingLevelAtLeastCondition condition = new LootingLevelAtLeastCondition(level);
-            return () -> condition;
+            return () -> new LootingLevelAtLeastCondition(level);
         }
 
         @Override
@@ -194,7 +205,7 @@ public final class LootConditionRegistry {
         }
 
         @Override
-        public Set<ContextKey<?>> getReferencedContextParams() {
+        protected Set<ContextKey<?>> requiredParams() {
             return Set.of(LootContextParams.ATTACKING_ENTITY);
         }
 

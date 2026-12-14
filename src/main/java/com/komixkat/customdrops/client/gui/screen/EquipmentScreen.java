@@ -297,9 +297,16 @@ public final class EquipmentScreen extends SplitPaneScreen {
             this.selected = selected;
         }
 
-        @Override
         protected void extractWidgetRenderState(net.minecraft.client.gui.GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
-            int bg = selected ? 0xFF3F4FA5 : (isHoveredOrFocused() ? 0xFF3C3C48 : 0xFF2B2B33);
+            drawSlot(g);
+        }
+
+        protected void extractWidgetRenderState(net.minecraft.client.gui.GuiGraphicsExtractor g) {
+            drawSlot(g);
+        }
+
+        private void drawSlot(net.minecraft.client.gui.GuiGraphicsExtractor g) {
+            int bg = selected ? 0xFF3F4FA5 : ((isHovered() || isFocused()) ? 0xFF3C3C48 : 0xFF2B2B33);
             g.fill(getX(), getY(), getX() + getWidth(), getY() + getHeight(), bg);
             if (selected) {
                 g.fill(getX(), getY(), getX() + getWidth(), getY() + 1, 0xFFFFFFFF);
